@@ -1,0 +1,52 @@
+{
+  "name": "zerogate-webui",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "predev": "node scripts/sync-web-demos.cjs",
+    "dev": "vite",
+    "predev:web": "node scripts/sync-web-demos.cjs",
+    "dev:web": "vite --config vite.config.web.ts",
+    "prebuild": "node scripts/sync-web-demos.cjs && license-checker --production --json --out src/assets/licenses.json",
+    "build": "tsc -b && vite build",
+    "prebuild:web": "node scripts/sync-web-demos.cjs",
+    "build:web": "vite build --config vite.config.web.ts",
+    "lint": "eslint .",
+    "preview": "vite preview",
+    "preview:web": "vite preview --config vite.config.web.ts",
+    "licenses": "license-checker --production --json --out src/assets/licenses.json",
+    "sync-web-demos": "node scripts/sync-web-demos.cjs",
+    "deploy:web": "npm run build:web && firebase deploy --only hosting"
+  },
+  "dependencies": {
+    "@emotion/react": "^11.14.0",
+    "@emotion/styled": "^11.14.1",
+    "@fontsource/jost": "^5.3.1",
+    "@fontsource/red-hat-mono": "^5.3.1",
+    "@juce-framework/webview": "1.0.0",
+    "@mui/icons-material": "^9.6.0",
+    "@mui/material": "^9.6.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zustand": "^5.1.1"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@rolldown/plugin-babel": "^0.3.2",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@typescript/native": "npm:typescript@^7.1.2",
+    "@vitejs/plugin-react": "^6.4.0",
+    "babel-plugin-react-compiler": "^1.0.0",
+    "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "eslint-plugin-react-refresh": "^0.5.8",
+    "globals": "^17.15.1",
+    "license-checker": "^25.0.1",
+    "typescript": "npm:@typescript/typescript6@^6.0.2",
+    "typescript-eslint": "^8.77.0",
+    "vite": "^8.4.6"
+  }
+}
