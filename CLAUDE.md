@@ -30,7 +30,7 @@
   - フェーダーは `ParameterFader`（縦）と `HorizontalParameter`（横）に一本化
   - `RatioGraph` が静的カーブを canvas 描画。式は `Gate.cpp` と同じ（片方を変えたら両方直す）
     - キャンバス 2 枚（graph / dot）を重ね、graph はサイズとパラメータが変わったときだけ、動作点のドットは検出レベルかリダクションが変わったフレームだけ描き直す
-    - ドットは x = 検出レベル、y = 検出レベル − 実際の GR。落ち着いているときはカーブの上、開いている間は 1:1 の線の上に乗る
+    - ドットは x = 検出レベルで、必ず線の上に置く（開いている間は 1:1 の線、下げている間はカーブ）。実際の GR は、近いほうの線を選ぶのにだけ使う。y = 検出レベル − GR にすると、Attack / Hold / Release の間や開いた瞬間に、線の無い所へ飛ぶ。JmRemote の `web/src/products/zerogate` も同じ
   - Threshold フェーダー・レベルメーター・GR メーター・波形・グラフは、すべて 0..-80 dB の線形で、同じ高さが同じ dB になる
   - メーターは `meterUpdate` イベントを購読して canvas 描画
     - メーターの値とピークホールドは React の state にせず `store/meterStore.ts` に置く（App が state で持つと `meterUpdate` のたびに App 全体が再レンダする）。バー（`VUMeter`）とカーブのドットはストアを購読して rAF で直接描き、ホールドの数値（`MeterHoldText`）は表示する文字列が変わったときだけ再レンダする

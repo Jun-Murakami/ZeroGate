@@ -59,6 +59,16 @@ const reductionDb = (inDb: number, p: CurveParams): number => {
   return Math.min(reduction, -p.rangeDb);
 };
 
+// 動作点の縦（Output dB）。必ずグラフの線の上に置く: 開いている間は 1:1 の線、下げている間はカーブ。
+//  レベルから実際のリダクションを引いた値をそのまま使うと、線の無い所へ出てしまう。リダクションは
+//  Attack / Hold / Release のぶんレベルに遅れるうえ、届く値はブロック内の最大なので、開いた瞬間は
+//  「大きいレベル」と「閉じていたときのリダクション」が組になる。
+//  実際のリダクションは、どちらの線に近いかを選ぶのにだけ使う（途中の量は GR メーターに出る）。
+const operatingOutputDb = (detectorDb: number, grDb: number, p: CurveParams): number => {
+  const reduction = reductionDb(detectorDb, p);
+  return grDb < reduction / 2 ? detectorDb : detectorDb - reduction;
+};
+
 const drawVerticalDash = (ctx: CanvasRenderingContext2D, db: number, W: number, H: number, color: string) => {
   const x = dbToX(db, W);
   ctx.strokeStyle = color;
@@ -126,13 +136,20 @@ const drawGraph = (ctx: CanvasRenderingContext2D, W: number, H: number, p: Curve
 };
 
 // dot レイヤ: 現在の動作点ドット。
-//  横は検出レベル、縦はそこから実際に掛かっているリダクションを引いた値。落ち着いているときは
-//  カーブの上に乗り、開いている間（ヒステリシスやホールドの間も）は 1:1 の線の上にいる。
-const drawDot = (ctx: CanvasRenderingContext2D, W: number, H: number, detectorDb: number, grDb: number) => {
+//  横は検出レベル、縦は operatingOutputDb。開いている間（ヒステリシスやホールドの間も）は 1:1 の線、
+//  閉じたらカーブの上にいる。表示下限より下は下端に張り付く。
+const drawDot = (
+  ctx: CanvasRenderingContext2D,
+  W: number,
+  H: number,
+  p: CurveParams,
+  detectorDb: number,
+  grDb: number,
+) => {
   ctx.clearRect(0, 0, W, H);
   if (!(detectorDb > GRAPH_MIN_DB)) return;
   const dotX = dbToX(detectorDb, W);
-  const dotY = dbToY(detectorDb - grDb, H);
+  const dotY = dbToY(operatingOutputDb(detectorDb, grDb, p), H);
   // 外周（視認性のためのハロ）
   ctx.fillStyle = 'rgba(0,0,0,0.6)';
   ctx.beginPath();
@@ -184,7 +201,7 @@ export const RatioGraph: React.FC<RatioGraphProps> = ({ width: W, height: H }) =
       detectorDb = nextDetector;
       grDb = nextGr;
       const ctx = fitCanvas(dot, W, H, nextDpr);
-      if (ctx) drawDot(ctx, W, H, detectorDb, grDb);
+      if (ctx) drawDot(ctx, W, H, params, detectorDb, grDb);
     };
 
     paint();
