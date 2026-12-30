@@ -11,6 +11,9 @@
   #define MyAppVersion "1.0.0"
 #endif
 
+; Without a built AAX (no aax-sdk folder) the installer simply does not offer it.
+#define HasAAX DirExists(SourcePath + "releases\" + MyAppVersion + "\Windows\ZeroGate.aaxplugin")
+
 [Setup]
 AppId={{66B7D6E7-62BA-409E-80B5-3A076D3D9B31}
 AppName={#MyAppName}
@@ -51,7 +54,9 @@ Name: "custom"; Description: "Custom installation"; Flags: iscustom
 Name: "standalone"; Description: "Standalone Application"; Types: full custom
 Name: "vst3"; Description: "VST3 Plugin"; Types: full compact custom
 Name: "clap"; Description: "CLAP Plugin"; Types: full compact custom
+#if HasAAX
 Name: "aax"; Description: "AAX Plugin (Pro Tools)"; Types: full custom
+#endif
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Components: standalone; Flags: unchecked
@@ -69,7 +74,9 @@ Source: "releases\{#MyAppVersion}\Windows\ZeroGate.vst3\*"; DestDir: "{code:GetV
 Source: "releases\{#MyAppVersion}\Windows\ZeroGate.clap"; DestDir: "{code:GetCLAPPath}"; Flags: ignoreversion; Components: clap
 
 ; AAX Plugin — バンドル全体を丸ごとコピー（入れ子は PrepareToInstall で事前削除により防止）
+#if HasAAX
 Source: "releases\{#MyAppVersion}\Windows\ZeroGate.aaxplugin\*"; DestDir: "{code:GetAAXPath}\ZeroGate.aaxplugin"; Flags: ignoreversion recursesubdirs createallsubdirs; Components: aax
+#endif
 
 
 ; License and Documentation (install to standalone path if selected, otherwise to program files)
@@ -105,7 +112,9 @@ Root: HKLM64; Subkey: "Software\VST3"; ValueType: string; ValueName: "ZeroGate";
 Root: HKLM64; Subkey: "Software\CLAP"; ValueType: string; ValueName: "ZeroGate"; ValueData: "{code:GetCLAPPath}\ZeroGate.clap"; Flags: uninsdeletevalue; Components: clap
 
 ; Register AAX plugin location
+#if HasAAX
 Root: HKLM64; Subkey: "Software\Avid\ProTools\AAX"; ValueType: string; ValueName: "ZeroGate"; ValueData: "{code:GetAAXPath}\ZeroGate.aaxplugin"; Flags: uninsdeletevalue; Components: aax
+#endif
 
 [Code]
 var
