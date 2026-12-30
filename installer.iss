@@ -8,7 +8,7 @@
 
 ; Version is read from VERSION file during build
 #ifndef MyAppVersion
-  #define MyAppVersion "1.0.0"
+  #define MyAppVersion "1.5.0"
 #endif
 
 ; Without a built AAX (no aax-sdk folder) the installer simply does not offer it.
