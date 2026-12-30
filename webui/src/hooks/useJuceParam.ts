@@ -113,7 +113,9 @@ export function useJuceToggleValue(parameterId: string, defaultValue = false): {
 // ============================================================================
 // ComboBox: 選択インデックスを購読する
 // ============================================================================
-export function useJuceComboBoxIndex(parameterId: string): {
+//  initialIndex: ネイティブから値が届くまでの間の番号。既定が 0 番でないパラメータで渡す
+//  （渡さないと、開いた瞬間だけ 0 番の表示になる）。
+export function useJuceComboBoxIndex(parameterId: string, initialIndex = 0): {
   index: number;
   state: NonNullable<ComboBoxStateMirror> | null;
   setIndex: (i: number) => void;
@@ -128,7 +130,12 @@ export function useJuceComboBoxIndex(parameterId: string): {
     },
     [state],
   );
-  const getSnapshot = useCallback(() => (state ? state.getChoiceIndex() : 0), [state]);
+  const getSnapshot = useCallback(() => {
+    if (!state) return initialIndex;
+    // choices は値より先に届く。空の間はまだ何も届いていない（Web デモの state は properties を持たず、値は最初からある）。
+    const choices = (state.properties as { choices: string[] } | undefined)?.choices;
+    return choices?.length === 0 ? initialIndex : state.getChoiceIndex();
+  }, [state, initialIndex]);
   const index = useSyncExternalStore(subscribe, getSnapshot);
 
   const setIndex = useCallback(

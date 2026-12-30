@@ -290,7 +290,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout ZeroGateAudioProcessor::crea
     addBool  (zg::id::SC_LISTEN,     "SC Listen");
     addChoice(zg::id::METERING_MODE, "Metering Mode", { "Peak", "RMS", "Momentary" }, 0);
     // UI のみの切替で DSP には影響しないが、プリセット保存・復帰を自然にするため APVTS で持つ
-    addChoice(zg::id::DISPLAY_MODE,  "Display Mode",  { "Metering", "Waveform" }, 0);
+    addChoice(zg::id::DISPLAY_MODE,  "Display Mode",  { "Metering", "Waveform" }, 1);
     // DAW のバイパスとスマホのバイパスボタン
     addBool  (zg::id::BYPASS,        "Bypass");
 

@@ -14,10 +14,12 @@ import { CANVAS_LAYER_STYLE, canvasDpr, crisp, fitCanvas } from './hiDpiCanvas';
 //  - 位相はマージ済みの絶対値（|L|,|R| の max）。
 //  - 縦軸は 0 dB (top) ... -80 dB (bottom) の線形スケール。THRESHOLD フェーダーと同じなので、
 //    つまみの高さと Threshold 線の高さが揃う。
-//  - 入力のエンベロープをグレーで、そのうちゲートを通った分（ピーク - GR）をシアンで重ねる。
-//    グレーだけが見えている所が、下げられた音。
-//  - Threshold 値に応じて水平線を描き、ゲートが実際に掛けたゲインの slice 最小値から dB 換算した
-//    GR を、threshold 線から下方向に反転描画する。
+//  - 処理後（ピーク - GR）のエンベロープをシアンのグラデーションで塗る。
+//  - 処理が掛かった所だけ、処理前（入力のピーク）をその背景にグレーで描く。グレーで見えるのは
+//    下げられて消えた分で、処理が掛かっていない所にグレーは出ない。
+//  - Threshold 値に応じて水平線を描く。
+//  - GR は塗らずにオレンジの線で描く。Threshold の水平線を起点（GR 0 dB）に、下へ伸びる。
+//    ゲートが実際に掛けたゲインの slice 最小値から dB 換算した値で、GR が無い所では線を切る。
 //
 // データは `waveformUpdate` イベント経由で slice 単位の配列を受け取り、
 //  内部のリングバッファ（ref）に書き込む。React state は使わず、rAF で canvas を
@@ -25,9 +27,9 @@ import { CANVAS_LAYER_STYLE, canvasDpr, crisp, fitCanvas } from './hiDpiCanvas';
 //
 // キャンバスを 4 枚重ね、それぞれ変わったときだけ描き直す（下から順に）。
 //  - base: 背景・dB グリッド。サイズ（と解像度）が変わったときだけ。
-//  - wave: 入力のグレー・通った分のシアン・GR の赤。slice が届いたフレームと、Threshold・サイズが
-//    変わったとき。勾配は描き直しのたびには作らない。表示中の slice がすべて平坦（無音・GR なし）の
-//    まま変わらないときは描き直さない。
+//  - wave: 処理前のグレー・処理後のシアン・GR の線。slice が届いたフレームと、Threshold・サイズが
+//    変わったとき。勾配は描き直しのたびには作らない。表示中の slice がすべて平坦（無音・GR なし）のまま変わらない
+//    ときは描き直さない。
 //  - labels: 右端内側の dB 目盛りラベル（影付き文字で重い）。サイズ（と解像度）が変わったときだけ。
 //  - line: Threshold 水平線。Threshold・サイズが変わったときだけ。
 
@@ -72,15 +74,18 @@ interface WaveformViewProps {
 // 表示用リングバッファ（slice 単位）。
 //  ピークは届いた時点で縦位置の比率（0..1、サイズに依らない）にしておき、毎フレームの log10 を省く。
 interface WaveRing {
-  /** 入力のピーク */
+  /** 処理前（入力のピーク） */
   peakUnit: Float64Array;
-  /** ゲートを通った分（ピーク - GR） */
+  /** 処理後（ピーク - GR） */
   passedUnit: Float64Array;
   grDb: Float32Array;
   writeIdx: number;
   /** 平坦でない slice の数。0 なら wave レイヤには何も見えない。 */
   active: number;
 }
+
+/** これ以下の GR は「処理なし」とみなす。 */
+const GR_EPSILON_DB = 0.01;
 
 const createRing = (len: number): WaveRing => ({
   peakUnit: new Float64Array(len),
@@ -91,7 +96,7 @@ const createRing = (len: number): WaveRing => ({
 });
 
 // 平坦な slice: ピークが表示下限以下（画面底）で GR も無い。塗りの面積が無く何も見えない。
-const isFlatSlice = (peakUnit: number, grDb: number): boolean => peakUnit === 0 && grDb <= 0.01;
+const isFlatSlice = (peakUnit: number, grDb: number): boolean => peakUnit === 0 && grDb <= GR_EPSILON_DB;
 
 /** slice を書き込む。描き直しが要るか（平坦なまま変わらないなら false）を返す。 */
 const pushSlices = (ring: WaveRing, ps: readonly number[], gs: readonly number[], n: number): boolean => {
@@ -111,27 +116,19 @@ const pushSlices = (ring: WaveRing, ps: readonly number[], gs: readonly number[]
   return activeBefore > 0 || ring.active > 0;
 };
 
-// 縦グラデーション（入力・通った分・GR で共通のプロファイル）
-const FADE_STOPS: readonly number[] = [0.00, 0.35, 0.70, 0.92, 1.00];
-const fadeGradient = (
-  ctx: CanvasRenderingContext2D,
-  y0: number,
-  y1: number,
-  rgb: string,
-  alphas: readonly string[],
-): CanvasGradient => {
-  const g = ctx.createLinearGradient(0, y0, 0, y1);
-  FADE_STOPS.forEach((stop, i) => g.addColorStop(stop, `rgba(${rgb},${alphas[i]})`));
-  return g;
-};
-// 上端はテーマプライマリシアン α=1.0、上〜中段にかけて滑らかにフェードし、
-//  下 10% 付近で一気に抜ける非線形カーブ。
-//  中段もしっかりグラデーションが見える明るさを保ちつつ、底は暗く沈める。
-const PASSED_ALPHAS: readonly string[] = ['1.00', '0.85', '0.50', '0.10', '0.02'];
-// 入力のグレーは、下げられた小さい音が底の近くでも見えるように、下まで残す。
-const INPUT_ALPHAS: readonly string[] = ['0.45', '0.45', '0.40', '0.30', '0.20'];
-// GR も同じプロファイル: threshold 線直下は濃い赤、中段まで徐々に薄くなり、底で急抜け。
-const GR_ALPHAS: readonly string[] = ['0.75', '0.60', '0.35', '0.07', '0.02'];
+// 処理後のシアン: 上端はテーマプライマリの α=1.0、下へ向かって暗く沈める。
+//  ゲートの処理後は小さい音ほど底の近くに来るので、底でも見える明るさを残す。
+const PASSED_STOPS: ReadonlyArray<readonly [number, string]> = [
+  [0.00, 'rgba(79,195,247,1.00)'],
+  [0.35, 'rgba(79,195,247,0.85)'],
+  [0.70, 'rgba(79,195,247,0.55)'],
+  [1.00, 'rgba(79,195,247,0.25)'],
+];
+// 処理前のグレー: シアンと混ざらない単色。
+const INPUT_COLOUR = '#5c5c5c';
+// GR の線: GR メーターと同じオレンジ。
+const GR_COLOUR = '#ffab00';
+const GR_LINE_WIDTH = 1.5;
 
 // ---- base: 背景 + dB グリッド ----
 const drawBase = (ctx: CanvasRenderingContext2D, cssW: number, cssH: number, dpr: number) => {
@@ -210,26 +207,100 @@ const paintStaticLayers = (
   if (labels) drawLabels(labels, cssW, cssH);
 };
 
-/** wave レイヤの勾配（サイズ・Threshold ごとに 1 度だけ作る）。 */
+/** wave レイヤの勾配（サイズごとに 1 度だけ作る）。 */
 interface WaveGradients {
-  input: CanvasGradient | null;
   passed: CanvasGradient | null;
-  gr: CanvasGradient | null;
 }
 
-const envelopePath = (ring: WaveRing, units: Float64Array, cssW: number, cssH: number): Path2D => {
-  const len = units.length;
+// 処理後のエンベロープ（底まで塗る）。
+const passedPath = (ring: WaveRing, cssW: number, cssH: number): Path2D => {
+  const { passedUnit, writeIdx } = ring;
+  const len = passedUnit.length;
   const path = new Path2D();
   path.moveTo(0, cssH);
   for (let i = 0; i < len; ++i) {
-    path.lineTo((i * cssW) / len, cssH - units[(ring.writeIdx + i) % len] * cssH);
+    path.lineTo((i * cssW) / len, cssH - passedUnit[(writeIdx + i) % len] * cssH);
   }
   path.lineTo(cssW, cssH);
   path.closePath();
   return path;
 };
 
-// ---- wave: 入力のグレー + 通った分のシアン + GR ----
+// 処理前と処理後に挟まれた帯。処理が掛かった区間ごとに閉じた形にする（掛かっていない所には何も無い）。
+//  シアンの下には敷かない: 半透明のシアンにグレーが透けると濁って見える。
+const reducedPath = (ring: WaveRing, cssW: number, cssH: number): Path2D => {
+  const { peakUnit, passedUnit, grDb, writeIdx } = ring;
+  const len = peakUnit.length;
+  const xOf = (i: number) => (i * cssW) / len;
+  const path = new Path2D();
+  let i = 0;
+  while (i < len) {
+    if (grDb[(writeIdx + i) % len] <= GR_EPSILON_DB) {
+      i++;
+      continue;
+    }
+    let end = i;
+    while (end < len && grDb[(writeIdx + end) % len] > GR_EPSILON_DB) end++;
+    // 隣の「処理なし」の slice（処理前 = 処理後）まで含めて、シアンの縁と隙間なくつなぐ。
+    const from = Math.max(0, i - 1);
+    const to = Math.min(len - 1, end);
+    path.moveTo(xOf(from), cssH - peakUnit[(writeIdx + from) % len] * cssH);
+    for (let k = from + 1; k <= to; ++k) path.lineTo(xOf(k), cssH - peakUnit[(writeIdx + k) % len] * cssH);
+    for (let k = to; k >= from; --k) path.lineTo(xOf(k), cssH - passedUnit[(writeIdx + k) % len] * cssH);
+    path.closePath();
+    i = end;
+  }
+  return path;
+};
+
+// GR の線。Threshold の線から下へ。GR が無い所では切り、立ち上がりと戻りは Threshold の線とつなぐ。
+//  同じ値が続く間（閉じたままのゲート）は点を増やさない。
+const reductionPath = (ring: WaveRing, cssW: number, cssH: number, threshold: number): Path2D => {
+  const { grDb, writeIdx } = ring;
+  const len = grDb.length;
+  // 目盛りの下限より下へ出る線が枠の外に隠れないように、線の太さの分だけ内側で止める。
+  const maxY = cssH - GR_LINE_WIDTH / 2;
+  const originY = Math.min(maxY, dbToY(threshold, cssH));
+  const path = new Path2D();
+  let drawing = false;
+  let lastX = 0;
+  let lastY = 0;
+  let held = false;
+  for (let i = 0; i < len; ++i) {
+    const gr = grDb[(writeIdx + i) % len];
+    const x = (i * cssW) / len;
+    if (gr <= GR_EPSILON_DB) {
+      if (drawing) {
+        if (held) path.lineTo(lastX, lastY);
+        path.lineTo(x, originY);
+      }
+      drawing = false;
+      held = false;
+      continue;
+    }
+    const y = Math.min(maxY, dbToY(threshold - gr, cssH));
+    if (!drawing) {
+      if (i === 0) path.moveTo(x, y);
+      else {
+        path.moveTo(((i - 1) * cssW) / len, originY);
+        path.lineTo(x, y);
+      }
+      drawing = true;
+    } else if (y === lastY) {
+      held = true;
+    } else {
+      if (held) path.lineTo(lastX, lastY);
+      path.lineTo(x, y);
+      held = false;
+    }
+    lastX = x;
+    lastY = y;
+  }
+  if (drawing) path.lineTo(cssW, lastY);
+  return path;
+};
+
+// ---- wave: 処理前のグレー → 処理後のシアン → GR のオレンジの線 ----
 const drawWave = (
   ctx: CanvasRenderingContext2D,
   cssW: number,
@@ -239,46 +310,24 @@ const drawWave = (
   grads: WaveGradients,
 ) => {
   ctx.clearRect(0, 0, cssW, cssH);
-  // すべて平坦なら塗る面積が無い。
+  // すべて平坦なら描くものが無い。
   if (ring.active === 0) return;
 
-  const { grDb: grDbs, writeIdx } = ring;
-  const len = grDbs.length;
-  const pxPerSlice = cssW / len;
+  ctx.fillStyle = INPUT_COLOUR;
+  ctx.fill(reducedPath(ring, cssW, cssH));
 
-  // ZeroEQ のスペアナと揃えて縦グラデーションで塗る（上端が濃く、底にかけてフェード）。
-  //  スペアナと違い波形ラン表示にはアウトライン（境界線）は引かない。
-  grads.input ??= fadeGradient(ctx, 0, cssH, '160,160,160', INPUT_ALPHAS);
-  ctx.fillStyle = grads.input;
-  ctx.fill(envelopePath(ring, ring.peakUnit, cssW, cssH));
-  grads.passed ??= fadeGradient(ctx, 0, cssH, '79,195,247', PASSED_ALPHAS);
-  ctx.fillStyle = grads.passed;
-  ctx.fill(envelopePath(ring, ring.passedUnit, cssW, cssH));
-
-  // ---- GR を threshold 線から下方向に反転描画 ----
-  //  縦グラデーションは threshold 線起点で、下に向かってフェード。深い GR ほど薄く残る。
-  const yThreshold = dbToY(threshold, cssH);
-  if (yThreshold < cssH) {
-    grads.gr ??= fadeGradient(ctx, yThreshold, cssH, '255,82,82', GR_ALPHAS);
-    ctx.fillStyle = grads.gr;
-    ctx.beginPath();
-    ctx.moveTo(0, yThreshold);
-    for (let i = 0; i < len; ++i) {
-      const bufIdx = (writeIdx + i) % len;
-      const gr = grDbs[bufIdx];
-      if (gr <= 0.01) {
-        const x = i * pxPerSlice;
-        ctx.lineTo(x, yThreshold);
-        continue;
-      }
-      const y = dbToY(threshold - gr, cssH);
-      const x = i * pxPerSlice;
-      ctx.lineTo(x, y);
-    }
-    ctx.lineTo(cssW, yThreshold);
-    ctx.closePath();
-    ctx.fill();
+  if (!grads.passed) {
+    const g = ctx.createLinearGradient(0, 0, 0, cssH);
+    for (const [stop, colour] of PASSED_STOPS) g.addColorStop(stop, colour);
+    grads.passed = g;
   }
+  ctx.fillStyle = grads.passed;
+  ctx.fill(passedPath(ring, cssW, cssH));
+
+  ctx.strokeStyle = GR_COLOUR;
+  ctx.lineWidth = GR_LINE_WIDTH;
+  ctx.lineJoin = 'bevel';
+  ctx.stroke(reductionPath(ring, cssW, cssH, threshold));
 };
 
 export const WaveformView: React.FC<WaveformViewProps> = ({
@@ -330,7 +379,7 @@ export const WaveformView: React.FC<WaveformViewProps> = ({
       paintWaveRef.current = () => {};
       return;
     }
-    const grads: WaveGradients = { input: null, passed: null, gr: null };
+    const grads: WaveGradients = { passed: null };
     let lineDpr = 0;
     const paint = () => {
       const dpr = canvasDpr();

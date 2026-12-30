@@ -26,7 +26,7 @@ namespace zg::id {
     // - SC_LISTEN:     bool          (既定 OFF)。フィルタを通した検出信号を、処理した音の代わりに出す。
     //                                SIDECHAIN ON のときだけ効く（保存しない）
     // - METERING_MODE: 0=Peak / 1=RMS / 2=Momentary
-    // - DISPLAY_MODE:  中央表示のモード（0=Metering / 1=Waveform、既定 Metering）
+    // - DISPLAY_MODE:  中央表示のモード（0=Metering / 1=Waveform、既定 Waveform）
     //
     // 2 番目の値は AU での並びを決める版。発売後に足すパラメータは大きくする（既存の並びを変えないため）
     const juce::ParameterID MODE          {"MODE",          1};

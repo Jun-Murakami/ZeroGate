@@ -18,7 +18,7 @@ A **zero-latency** gate, expander, and ducker for broadcast, streaming, and live
 ## Layout
 
 - Left — Threshold fader (0..-80 dB, the lowest position is OFF) and Ratio fader (1:1..∞:1, log skew, 1:1 at top).
-- Center — Transfer curve graph and Input / GR / Output meters, or the waveform view. Gate / Duck is below the graph, joined by Listen while Side-Chain is on.
+- Center — The waveform view, or the transfer curve graph and Input / GR / Output meters. Gate / Duck is below it, joined by Listen while Side-Chain is on.
 - Right — Output Gain fader (-24..+24 dB).
 - Bottom, first row — Sidechain high-pass and low-pass filters, while Side-Chain is on.
 - Bottom left — Range, Hysteresis, Knee.
@@ -169,7 +169,7 @@ At 480 px or narrower, the web UI rearranges itself: graph + meters on top, the 
 | `SC_LPF_SLOPE`  | choice               | 6 / 12 / 18 / 24       | 12       | dB/oct. |
 | `SC_LISTEN`     | bool                 | off / on               | off      | Hear the filtered sidechain instead of the output. Not saved with the session. |
 | `METERING_MODE` | choice               | Peak / RMS / Momentary | Peak     | Display mode for IN / OUT meters. Forced to Peak in Waveform view. |
-| `DISPLAY_MODE`  | choice               | Metering / Waveform    | Metering | Center-panel visual: transfer curve + meters vs. oscilloscope waveform. |
+| `DISPLAY_MODE`  | choice               | Metering / Waveform    | Waveform | Center-panel visual: transfer curve + meters vs. oscilloscope waveform. |
 | `BYPASS`        | bool                 | off / on               | off      | Same as the host's bypass. The input passes through bit-identical; switching is a 10 ms crossfade. |
 
 ## DSP details
@@ -207,12 +207,12 @@ When Sidechain is on and the host does not provide the sidechain bus at all, not
 
 ## Waveform display mode
 
-The center panel can be toggled between the transfer-curve / meter layout and oscilloscope view via the `Metering / Waveform` switch at the top of the plugin window.
+The center panel shows an oscilloscope view by default. Switch between it and the transfer-curve / meter layout via the `Metering / Waveform` switch at the top of the plugin window.
 
-- **Input envelope (gray)** — input peaks, merged L/R absolute value, downsampled to 200 Hz slices (~5 ms/slice) and scrolled right-to-left over a 7-second window.
-- **Passed envelope (cyan)** — the part of the input that got through the gate. Where only gray is visible, the sound was turned down.
+- **Processed envelope (cyan gradient)** — what got through the gate: input peaks (merged L/R absolute value, 200 Hz slices of ~5 ms) less the gain reduction, scrolled right-to-left over a 7-second window.
+- **Input envelope (gray)** — the input behind it, drawn only where the gate turned something down. What shows gray is what was taken away.
 - **Threshold line (white, dashed)** — tracks the Threshold parameter. The scale is the same linear 0..-80 dB as the Threshold fader, so the line sits at the height of the fader knob.
-- **Gain reduction (red)** — drawn downwards from the threshold line. Depth at each slice is the *actual* gain that was applied, so it shows Attack, Hold and Release.
+- **Gain reduction (orange line)** — drawn downwards from the threshold line. Depth at each slice is the *actual* gain that was applied, so it shows Attack, Hold and Release. No line where nothing is reduced.
 - **Right-side strip** — a thin GR bar and a single merged-L/R OUT meter remain visible so level and reduction can still be read at a glance. Metering mode is pinned to Peak here.
 - **Performance** — canvas drawing is paused during window resize to keep drag interactions smooth; it resumes automatically once the ResizeObserver settles. The view is split into stacked canvas layers (background/grid, waveform, dB labels, threshold line) so that incoming slices only redraw the waveform layer.
 

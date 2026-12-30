@@ -15,5 +15,5 @@ SC_LPF_HZ | SC LPF | Hz | default 2.4e+04 | 0..1: 10 69.99 489.9 3429 2.4e+04 | 
 SC_LPF_SLOPE | SC LPF Slope |  | default 1 | 0..1: 0 1 2 2 3 | automatable | 6, 12, 18, 24
 SC_LISTEN | SC Listen |  | default 0 | 0..1: 0 0 1 1 1 | automatable
 METERING_MODE | Metering Mode |  | default 0 | 0..1: 0 0 1 2 2 | automatable | Peak, RMS, Momentary
-DISPLAY_MODE | Display Mode |  | default 0 | 0..1: 0 0 0 1 1 | automatable | Metering, Waveform
+DISPLAY_MODE | Display Mode |  | default 1 | 0..1: 0 0 0 1 1 | automatable | Metering, Waveform
 BYPASS | Bypass |  | default 0 | 0..1: 0 0 1 1 1 | automatable

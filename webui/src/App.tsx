@@ -75,8 +75,8 @@ function App() {
   const { index: meterModeIndex, setIndex: setMeterModeIndexJuce } = useJuceComboBoxIndex('METERING_MODE');
   const meterMode: MeterMode = MODES[meterModeIndex] ?? 'peak';
 
-  // DISPLAY_MODE（0=Metering / 1=Waveform）。中央のビジュアル切替。
-  const { index: displayModeIndex, setIndex: setDisplayModeIndexJuce } = useJuceComboBoxIndex('DISPLAY_MODE');
+  // DISPLAY_MODE（0=Metering / 1=Waveform）。中央のビジュアル切替。既定は Waveform。
+  const { index: displayModeIndex, setIndex: setDisplayModeIndexJuce } = useJuceComboBoxIndex('DISPLAY_MODE', 1);
   const isWaveformMode = displayModeIndex === 1;
   // Waveform モードに入る時は METERING_MODE を Peak(=0) にロック（右端の細い OUT バー用）。
   //  Trigger は toggleDisplayMode ハンドラ（useEffect で値変化を監視しない方針）。

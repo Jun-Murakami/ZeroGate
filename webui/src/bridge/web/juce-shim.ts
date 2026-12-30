@@ -85,7 +85,7 @@ function registerDefaults(): void
   // --- Choice ---
   forwardChoice('MODE',          0, 2, (i) => engine.setParam('mode', i));          // Gate / Duck
   forwardChoice('METERING_MODE', 0, 3, (i) => engine.setParam('metering_mode', i)); // Peak / RMS / Momentary
-  forwardChoice('DISPLAY_MODE',  0, 2); // Metering / Waveform（UI のみ、DSP 送信なし）
+  forwardChoice('DISPLAY_MODE',  1, 2); // Metering / Waveform（既定。UI のみ、DSP 送信なし）
 
   // --- 検出フィルタ（周波数と slope を組で送る。端 = OFF は DSP 側で判定）---
   const sendHpf = () => engine.setFilter('sc_hpf', sliderStates.get('SC_HPF_HZ')!.getScaledValue(),

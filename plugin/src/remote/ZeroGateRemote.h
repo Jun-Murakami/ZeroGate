@@ -19,7 +19,7 @@ namespace zg::remote
     // pluginType "zerogate":
     //  - パラメータ: 全 19 個（ParameterIDs.h と同じ）
     //  - メーター（Editor と同じ共有スナップショット）:
-    //      inPeakL, inPeakR, outPeakL, outPeakR, inRmsL, inRmsR, outRmsL, outRmsR（dBFS、下限 -60）
+    //      inPeakL, inPeakR, outPeakL, outPeakR, inRmsL, inRmsR, outRmsL, outRmsR（dBFS、下限 -80）
     //      inMomentary, outMomentary（LKFS）、grDb（0 以上の dB）、detectorDb（検出レベル、dBFS、下限 -120）
     //    波形（Editor の waveformUpdate と同じ約 200Hz の slice）:
     //      wfCount（このフレームの slice 数）、wfPeak0..11（リニア振幅）、wfGr0..11（0 以上の dB）

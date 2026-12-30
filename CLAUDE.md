@@ -34,7 +34,7 @@
   - Threshold フェーダー・レベルメーター・GR メーター・波形・グラフは、すべて 0..-80 dB の線形で、同じ高さが同じ dB になる
   - メーターは `meterUpdate` イベントを購読して canvas 描画
     - メーターの値とピークホールドは React の state にせず `store/meterStore.ts` に置く（App が state で持つと `meterUpdate` のたびに App 全体が再レンダする）。バー（`VUMeter`）とカーブのドットはストアを購読して rAF で直接描き、ホールドの数値（`MeterHoldText`）は表示する文字列が変わったときだけ再レンダする
-  - `WaveformView` はキャンバス 4 枚（base / wave / labels / line）を重ね、slice が届いたフレームは wave だけ描き直す（無音のまま変わらなければ描き直さない）。入力をグレー、通った分（ピーク − GR）をシアン、GR を赤で描く
+  - `WaveformView` はキャンバス 4 枚（base / wave / labels / line）を重ね、slice が届いたフレームは wave だけ描き直す（無音のまま変わらなければ描き直さない）。処理後（ピーク − GR）をシアンのグラデーション、処理が掛かった所だけ処理前をその背景にグレー、GR を塗らずにオレンジの線（Threshold の線を起点に下へ）で描く。ZeroComp とは描き方が違う
   - キャンバスのサイズは変わったときだけ設定し直し（同じ値でも代入するとバッキングストアの作り直しになる）、解像度は最大 2 倍（`components/hiDpiCanvas.ts`）
   - 連続値のパラメータと MODE / SC_LISTEN は `App` で購読しない（`RatioGraph`・`ModeSelector`・`ListenButton`・`WaveformView`・各フェーダー / スライダーがそれぞれ購読する）。`App` が購読するとフェーダーを動かすたびに `App` 全体が再レンダする
 
@@ -112,7 +112,7 @@
 - `SC_HPF_SLOPE` / `SC_LPF_SLOPE`: choice [6, 12, 18, 24], 既定 12
 - `SC_LISTEN`:     bool, 既定 false。セッションに保存しない
 - `METERING_MODE`: choice [Peak, RMS, Momentary], 既定 Peak
-- `DISPLAY_MODE`:  choice [Metering, Waveform], 既定 Metering
+- `DISPLAY_MODE`:  choice [Metering, Waveform], 既定 Waveform（ZeroComp は Metering）
 - `BYPASS`: bool, 既定 false。DAW のバイパスも同じパラメータ（`getBypassParameter`。LV2 だけは nullptr）。処理は続けたまま、`util/BypassSwitch.h` が 10ms のクロスフェードで入力の音に切り替える。GR の表示は 0
 
 ### React 設計方針
