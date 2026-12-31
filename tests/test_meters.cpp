@@ -85,3 +85,24 @@ TEST_CASE("The reduction shown goes as deep as the range", "[meters]")
     CHECK(ZeroGateAudioProcessor::gainToReductionDb(0.0f) == ZeroGateAudioProcessor::kMaxReductionDb);
     CHECK_THAT(plugin.getMeterSnapshot().detectorDb, WithinAbs(-40.0, 0.01));
 }
+
+// 残ったままだと、再生を止めた後もカーブの上にドットが出続ける
+TEST_CASE("The detector level falls after the host stops calling", "[meters]")
+{
+    const auto processor = makeProcessor();
+    auto& plugin = dynamic_cast<ZeroGateAudioProcessor&>(*processor);
+    prepareAndRender(*processor, sine(48000.0, 1000.0, -40.0, 48000), 48000.0);
+    plugin.acquireMeterSnapshot();
+    const auto levelAfter = [&plugin](int ms)
+    {
+        for (const auto end = juce::Time::getMillisecondCounter() + static_cast<juce::uint32>(ms); juce::Time::getMillisecondCounter() < end;)
+        {
+            juce::Timer::callPendingTimersSynchronously();
+            juce::Thread::sleep(1);
+        }
+        return plugin.getMeterSnapshot().detectorDb;
+    };
+    CHECK_THAT(levelAfter(100), WithinAbs(-40.0, 0.01)); // 大きいバッファの間は待つ
+    CHECK(levelAfter(1500) < -45.0f);
+    plugin.releaseMeterSnapshot();
+}

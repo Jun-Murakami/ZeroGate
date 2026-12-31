@@ -212,9 +212,11 @@ void ZeroGateAudioProcessor::updateMeterSnapshot()
     //  - Peak/RMS: processBlock が atomicMaxFloat で突き上げ、ここで毎フレーム係数を掛けて戻す。
     //  - GR:       減衰させず、最後のブロックの値をそのまま出す（減衰させると、短く開いたゲートが閉じたままに見える）。
     //              ホストが処理を止めたら、1.0（リダクション無し）に向かって戻す。
+    //  - 検出レベル: GR と同じく最後のブロックの値。ホストが処理を止めたら、下限へ落とす（カーブのドットが残らない）。
     constexpr float kPeakDecay = 0.965f;
     constexpr float kRmsDecay  = 0.965f;
     constexpr float kGrDecay   = 0.965f;
+    constexpr float kDetectorFallDb = 0.31f; // 0.965 倍と同じ速さ
     constexpr int   kIdleTicks = 30; // 0.5 秒
 
     auto readAndDecayMax = [](std::atomic<float>& slot, float decay) noexcept
@@ -246,6 +248,8 @@ void ZeroGateAudioProcessor::updateMeterSnapshot()
     {
         const float held = snapMinGain.load(std::memory_order_relaxed);
         snapMinGain.store(1.0f - (1.0f - held) * kGrDecay, std::memory_order_release);
+        detectorDb.store(std::max(MeterSnapshot{}.detectorDb, detectorDb.load(std::memory_order_relaxed) - kDetectorFallDb),
+                         std::memory_order_release);
     }
 }
 
