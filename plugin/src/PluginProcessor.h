@@ -179,6 +179,8 @@ private:
     void mixInDetection(juce::AudioBuffer<float>& mainBuffer, int numDetectionChannels) noexcept;
 
     zg::dsp::Gate gate;
+    bool gateStarting = true;    // prepareToPlay の後、まだ 1 度も processBlock が来ていない
+    bool hasPlayed    = false;   // このインスタンスで音を処理したことがある
     zg::dsp::DetectorFilter detectorFilter;
     juce::LinearSmoothedValue<float> listenShare { 0.0f }; // 0 = 処理した音、1 = 検出信号
 

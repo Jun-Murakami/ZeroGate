@@ -345,6 +345,7 @@ void ZeroGateAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBloc
 {
     updateDspParameters();
     gate.prepare(sampleRate);
+    gateStarting = true;
     detectorFilter.prepare(sampleRate);
     bypassSwitch.prepare(sampleRate, getMainBusNumOutputChannels(), samplesPerBlock,
                          parameterValue(zg::id::BYPASS) > 0.5f);
@@ -516,6 +517,16 @@ void ZeroGateAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce
     inputMomentary.processBlock(mainBuffer);
 
     // --- ゲート本体 ---
+    //  DAW によっては、電源ボタンのバイパスでプラグインを止め、解除で prepareToPlay からやり直す（Logic、Cubase など）。
+    //  止まっている間は入力がそのまま出ているので、鳴らした後の再開は素通しから始める。閉じた状態から始めると、音が一瞬へこむ。
+    //  書き出しはいつも閉じた状態から始める（頭に雑音が入らず、何度書き出しても同じ音になる）。
+    if (gateStarting)
+    {
+        if (hasPlayed && ! isNonRealtime())
+            gate.continueFromDry();
+        gateStarting = false;
+        hasPlayed    = true;
+    }
     //  per-sample gain は波形の slice 集計にも使う（block 単位の最小値だと、解像度が DAW のブロックサイズに依存する）。
     float* gainPerSample = gainScratch.data();
     const float* detectL = numDetectionChannels > 0 ? detectionBuffer.getReadPointer(0) : nullptr;

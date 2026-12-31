@@ -41,6 +41,9 @@ public:
     void prepare(double sampleRate) noexcept;
     // 「ずっと無音だった」状態に戻す（Gate は閉じた状態、Duck は下げていない状態から始まる）
     void reset() noexcept;
+    // 素通しだった音の続きとして始める。prepare / reset の後、最初の process の前に呼ぶ。
+    //  検出の窓が埋まるまで何も下げずに待つ。その間に Threshold へ届けば開いたまま、届かなければ Release で閉じる。
+    void continueFromDry() noexcept;
 
     void setMode(Mode newMode) noexcept;
     void setThresholdDb(float db) noexcept;   // -80..0（-80 = OFF）
@@ -104,6 +107,7 @@ private:
     // 平滑化したリダクション。dB とリニアの両方を持つ（向きによって平滑化する領域が違う）。
     //  float だと、長い時定数では 1 サンプルぶんの動きが丸めで消え、目標の手前で止まってしまう。
     bool   started      = false;
+    int    drySamples   = 0;         // 素通しで待つ残りのサンプル数（continueFromDry）
     double reductionDb  = 0.0;
     double gain         = 1.0;
     double lastTargetDb = 0.0, lastTargetGain = 1.0; // 目標のリニア値の使い回し

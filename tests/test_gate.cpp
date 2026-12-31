@@ -257,6 +257,61 @@ TEST_CASE("Playback starts with the gate closed, and with the ducker open", "[ga
     CHECK(reductionAt(loud, prepareAndRender(*makeGate(s), loud, kRate), 0) < 0.1);
 }
 
+// ---- 止められた後の再開 ----
+// DAW によっては、電源ボタンのバイパスでプラグインを止め、解除で prepareToPlay からやり直す。止まっている間は入力がそのまま
+// 出ているので、そこから途切れずにつながること。
+
+TEST_CASE("Coming back after the host stopped the plugin does not cut into the sound", "[gate][time][resume]")
+{
+    for (const float attackMs : { 1.0f, 500.0f })
+        for (const double hz : { 50.0, 1000.0 })
+        {
+            INFO("attack " << attackMs << " ms, " << hz << " Hz");
+            const auto processor = makeGate({ -30.0f, 100.0f, -80.0f, 6.0f, 6.0f, attackMs, 50.0f });
+            const auto input = sine(kRate, hz, -28.0, 24000);
+            prepareAndRender(*processor, input, kRate);
+            processor->releaseResources();
+            processor->prepareToPlay(kRate, 512); // 鳴らす前に 2 回呼ぶホストもある
+            CHECK(identical(prepareAndRender(*processor, input, kRate), input));
+        }
+}
+
+TEST_CASE("Coming back in a quiet passage closes the gate smoothly, never deeper than the curve", "[gate][time][resume]")
+{
+    const auto processor = makeGate({ -12.0f, 2.0f, -40.0f, 3.0f, 0.0f, 1.0f, 50.0f, 100.0f });
+    const auto input = constant(dbToGain(-18.0), 48000);
+    prepareAndRender(*processor, input, kRate);
+    processor->releaseResources();
+    const auto output = prepareAndRender(*processor, input, kRate);
+    CHECK(reductionAt(input, output, kWindow - 1) == 0.0);
+    CHECK_THAT(reductionAt(input, output, kWindow + 100 * kMs), WithinAbs(6.0 * (1.0 - std::exp(-1.0)), 0.05));
+    double previous = 0.0;
+    for (int i = 0; i < 48000; ++i)
+    {
+        const double reduction = reductionAt(input, output, i);
+        REQUIRE(reduction >= previous - 1.0e-4);
+        REQUIRE(reduction <= 6.001);
+        previous = reduction;
+    }
+    CHECK_THAT(previous, WithinAbs(6.0, 0.05));
+}
+
+// 書き出しの頭に、開いている間の雑音が入らないこと。何度書き出しても同じ音になること
+TEST_CASE("An offline render starts with the gate closed, whatever was played before", "[gate][time][resume]")
+{
+    const Settings s { -30.0f, 100.0f, -40.0f, 6.0f, 0.0f, 1.0f, 50.0f };
+    const auto input = steps({ { -50.0, 4800 }, { -10.0, 4800 }, { -50.0, 4800 } });
+    const auto fresh = prepareAndRender(*makeGate(s), input, kRate);
+
+    const auto processor = makeGate(s);
+    prepareAndRender(*processor, constant(dbToGain(-10.0), 24000), kRate);
+    processor->releaseResources();
+    processor->setNonRealtime(true);
+    CHECK_THAT(reductionAt(input, fresh, 0), WithinAbs(40.0, 0.05));
+    CHECK(identical(prepareAndRender(*processor, input, kRate), fresh));
+    CHECK(identical(prepareAndRender(*processor, input, kRate), fresh));
+}
+
 // ---- Duck ----
 
 TEST_CASE("Ducking: attack takes the sound down, hold and hysteresis keep it there, release brings it back", "[gate][duck]")

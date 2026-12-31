@@ -55,7 +55,8 @@
 - 音量を下げる向きは dB、戻す向きはリニアゲインで平滑化（どちらも 63% の時間）。Gate は Attack = 開く / Release = 閉じる、Duck は Attack = 下げる / Release = 戻す
 - 平滑化の状態は double。float だと、長い時定数で 1 サンプルぶんの動きが丸めで消え、目標の手前で止まる
 - 開き切ったらゲインはちょうど 1（原音とビット一致）
-- 再生の始まりは「ずっと無音だった」状態（Gate は閉、Duck は下げなし）
+- 再生の始まりは「ずっと無音だった」状態（Gate は閉、Duck は下げなし）。書き出し（`isNonRealtime()`）はいつもこれで始める
+- 鳴らした後に `prepareToPlay` からやり直したときは、素通しから始める（`Gate::continueFromDry()`）。電源ボタンのバイパスでプラグインを止める DAW（Logic、GarageBand、Cubase、FL Studio）で、解除した直後に音がへこまないように。10 ms の窓が埋まるまで待ち、Threshold に届けば開いたまま、届かなければ Release で閉じる
 
 ### サイドチェインと Listen
 

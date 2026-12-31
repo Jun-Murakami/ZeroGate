@@ -67,6 +67,12 @@ void Gate::reset() noexcept
     quietSamples = 0;
     activePeakDb = kFloorDb;
     started      = false; // 始まりのリダクションは、パラメータが揃った最初の process で決める
+    drySamples   = 0;
+}
+
+void Gate::continueFromDry() noexcept
+{
+    drySamples = bucketSize * kNumBuckets;
 }
 
 void Gate::setMode(Mode newMode) noexcept
@@ -167,7 +173,10 @@ float Gate::updateTargetDb() noexcept
     if (mode == Mode::Gate)
     {
         activePeakDb = kFloorDb;
-        return active ? 0.0f : reductionForDistance(thresholdDb - levelDb);
+        const bool waiting = drySamples > 0;
+        if (waiting)
+            --drySamples;
+        return active || waiting ? 0.0f : reductionForDistance(thresholdDb - levelDb);
     }
 
     // 量ではなくレベルを保つ。鳴っている間に Ratio や Range を動かしても、すぐ反映される
@@ -209,7 +218,8 @@ float Gate::process(const float* detectL, const float* detectR, float* gainOut, 
     if (! started)
     {
         started = true;
-        reductionDb = (off || mode == Mode::Duck) ? 0.0 : static_cast<double>(reductionForDistance(thresholdDb - kFloorDb));
+        const bool untouched = off || mode == Mode::Duck || drySamples > 0;
+        reductionDb = untouched ? 0.0 : static_cast<double>(reductionForDistance(thresholdDb - kFloorDb));
         gain = dbToGain(-reductionDb);
     }
 
