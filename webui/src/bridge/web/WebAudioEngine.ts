@@ -3,7 +3,7 @@
 /**
  * Web Audio API + WASM AudioWorklet のマネージャ（ZeroGate Web デモ版）。
  *
- * - ソース 1 本（初期は docs/sample.mp3、ユーザがファイル差し替え可能）
+ * - ソース 1 本（初期は public-web/audio/ZeroGateDemo.mp3、ユーザがファイル差し替え可能）
  * - トランスポート（play / pause / seek / loop）は C++ WASM 側が保持
  * - この層はファイルデコード、worklet ↔ main thread 中継、UI イベント発行のみ
  */
@@ -63,7 +63,7 @@ export class WebAudioEngine
    *      unlock にカウントされない iOS 版があるため、ネイティブ sampleRate
    *      で 128 サンプル以上を再生する
    *
-   * 重い init（WASM / sample.mp3 ロード）に入る前に resume の完了を待つことで、
+   * 重い init（WASM / サンプル音源のロード）に入る前に resume の完了を待つことで、
    * ジェスチャ失効後に `ensureAudioContext()` が再 resume を試みて iOS に黙殺
    * されるケースを回避する。
    */
@@ -239,7 +239,7 @@ export class WebAudioEngine
 
   // ====== ソースのロード ======
 
-  async loadSampleFromUrl(url: string, displayName = 'sample.mp3'): Promise<boolean>
+  async loadSampleFromUrl(url: string, displayName: string): Promise<boolean>
   {
     if (!this.audioContext) return false;
     try

@@ -31,9 +31,9 @@ export const WebTransportBar: React.FC = () => {
   const [duration, setDuration] = useState(0);
   const [loopEnabled, setLoopEnabled] = useState(true);
   const [bypass, setBypass] = useState(false);
-  const [sourceName, setSourceName] = useState('sample.mp3');
+  const [sourceName, setSourceName] = useState('ZeroGateDemo.mp3');
   const [isDragging, setIsDragging] = useState(false);
-  // 再生ボタン押下→（初回のみ AudioContext 生成 + WASM ロード + sample.mp3 デコード）
+  // 再生ボタン押下→（初回のみ AudioContext 生成 + WASM ロード + サンプル音源のデコード）
   //  が完了するまで、再生ボタンをスピナーに差し替えて無効化する。
   //  iOS WebKit はページロード時に AudioContext を作ると suspended のまま固まるため、
   //  初期状態は false（タップ可能）で始め、初回タップで true に切り替わる。
@@ -126,7 +126,7 @@ export const WebTransportBar: React.FC = () => {
       if (file) {
         // 差し替え中は再生ボタンをスピナーに戻す（sourceLoaded で解除）
         setIsLoading(true);
-        // 初回タップなら sample.mp3 プリロードまで待ってから差し替える
+        // 初回タップならサンプル音源のプリロードまで待ってから差し替える
         //  （audioContext.decodeAudioData には AudioContext が必要）
         try { await readyPromise; } catch { /* fallthrough: try anyway */ }
         await webAudioEngine.loadSampleFromFile(file);

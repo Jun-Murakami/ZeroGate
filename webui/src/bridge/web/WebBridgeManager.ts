@@ -26,7 +26,7 @@ class WebBridgeManager
   /**
    * 初回起動。**必ずユーザジェスチャ（tap/click）のハンドラから同期的に**呼ぶこと。
    * 冒頭で `webAudioEngine.startFromUserGesture()` を同期呼び出しすることで
-   * iOS の audio unlock を成立させ、その後 sample.mp3 のプリロードまで続行する。
+   * iOS の audio unlock を成立させ、その後サンプル音源のプリロードまで続行する。
    *
    * 2 回目以降の呼び出しでは同じ Promise を返す（idempotent）。
    */
@@ -38,7 +38,7 @@ class WebBridgeManager
     const unlocked = webAudioEngine.startFromUserGesture();
 
     this.startPromise = unlocked
-      .then(() => webAudioEngine.loadSampleFromUrl('/audio/sample.mp3', 'sample.mp3'))
+      .then(() => webAudioEngine.loadSampleFromUrl('/audio/ZeroGateDemo.mp3', 'ZeroGateDemo.mp3'))
       .then(() => {
         this.initialized = true;
         this.initCallbacks.forEach((cb) => cb());

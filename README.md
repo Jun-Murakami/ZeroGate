@@ -271,7 +271,7 @@ ZeroGate/
 │  │  │  └─ ...
 │  │  ├─ store/meterStore.ts      # Meter values + peak holds outside React state (fed by meterUpdate)
 │  │  └─ hooks/useJuceParam.ts    # Reactive APVTS subscription (useSyncExternalStore)
-│  ├─ public-web/                 # Web-demo static assets (WASM, worklet, sample.mp3)
+│  ├─ public-web/                 # Web-demo static assets (WASM, worklet, ZeroGateDemo.mp3)
 │  ├─ vite.config.ts              # Plugin build (embedded into the native binary)
 │  ├─ vite.config.web.ts          # Web-demo SPA build
 │  ├─ firebase.json / .firebaserc # Firebase Hosting config (project: zerogate-demo)
